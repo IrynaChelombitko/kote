@@ -127,7 +127,25 @@ const setLogo = (top) => { const L = (MOB ? window.KOTE_LOGOS_M : window.KOTE_LO
 const qs = new URLSearchParams(location.search);
 let flash = null; try { flash = sessionStorage.getItem('kote-toast'); if (flash) sessionStorage.removeItem('kote-toast'); } catch (e) {}
 if (flash) setTimeout(() => toast(flash), 400);
-$$('[data-reset]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); try { localStorage.removeItem('kote'); sessionStorage.setItem('kote-toast', 'The prototype starts again from the beginning.'); } catch (x) {} location.href = P('index.html'); }));
+$$('[data-reset]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); try { localStorage.removeItem('kote'); localStorage.removeItem('kote-hint'); sessionStorage.setItem('kote-toast', 'The prototype starts again from the beginning.'); } catch (x) {} location.href = P('index.html'); }));
+/* two things to try, for people who arrive from the case study */
+if (page === 'home') {
+  let seen = false; try { seen = localStorage.getItem('kote-hint') === '1'; } catch (e) {}
+  if (!seen) setTimeout(() => {
+    const n = document.createElement('aside');
+    n.setAttribute('aria-label', 'Two things to try');
+    n.style.cssText = MOB ? 'position:fixed;left:10px;right:10px;bottom:10px;z-index:60;background:#14181A;color:#F3F5F4;font:500 15px/1.4 Archivo,Arial,sans-serif;padding:14px 16px 16px'
+      : 'position:fixed;left:24px;bottom:24px;z-index:60;width:330px;background:#14181A;color:#F3F5F4;font:500 15px/1.45 Archivo,Arial,sans-serif;padding:18px 20px 20px;box-shadow:0 10px 30px #14181A40';
+    const ag = MOB ? '<span style="color:#B9C1C3">Then open the agency view on a computer and find the same booking in the roster.</span>'
+      : '<a href="agency-departures.html?d=hero-1" style="color:inherit;font-weight:700">Then review that group as the agency</a>';
+    n.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><b style="font-size:17px">Two things to try</b><button type="button" aria-label="Close" style="font:inherit;font-size:22px;line-height:1;background:none;border:0;color:inherit;padding:0 2px;cursor:pointer">×</button></div>
+<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px"><a href="${P('route-lyngen.html')}?dep=1" style="color:inherit;font-weight:700">Book Lyngen Alps for two, 22 to 27 July</a>${ag}</div>`;
+    const off = () => { try { localStorage.setItem('kote-hint', '1'); } catch (e) {} n.remove(); };
+    n.querySelector('button').addEventListener('click', off);
+    n.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => { try { localStorage.setItem('kote-hint', '1'); } catch (e) {} }));
+    document.body.appendChild(n);
+  }, 1400);
+}
 
 /* ---------- mobile menu ---------- */
 const menuBtn = $('[aria-label="Menu"]');
@@ -656,21 +674,22 @@ if (page === 'agency-bookings') {
     let sq = ''; for (let i = 0; i < 8; i++) sq += `<span style="display:block;width:10px;height:10px;${i < others ? 'background:' + INK : i < others + (st === 'Waitlist' || st === 'Cancelled' ? 0 : mine) ? 'background:' + ORANGE : 'box-sizing:border-box;border:1.5px solid ' + INK}"></span>`;
     bind('dr-seats', sq);
     const due = balanceDate(dp), price = rr.price * n, dep400 = DEPOSIT * n, amt = (nx.match(/€\d{1,3}(?:,\d{3})*/) || [''])[0];
-    const pay = { Paid: ['Paid', eur(price), 'Balance', 'Nothing due'], 'Deposit paid': ['Paid', eur(dep400), 'Due ' + due, amt || eur(price - dep400)], Overdue: ['Paid', eur(dep400), 'Overdue', amt || eur(price - dep400)],
+    const pay = { Paid: ['Paid', eur(price), 'Balance', 'Nothing due'], 'Deposit paid': ['Paid', eur(dep400), 'Due ' + due, amt || eur(price - dep400)], Overdue: ['Paid', '€0', 'Deposit overdue', amt || eur(dep400)],
       Waitlist: ['Paid', '€0', 'Waitlist', nx || 'Position 1'], Cancelled: ['Refunded', eur(dep400), 'Balance', 'Nothing due'] }[st] || ['Paid', eur(dep400), 'Next', nx || '—'];
     bind('dr-paid-l', pay[0]); bind('dr-paid', pay[1]); bind('dr-due-l', pay[2]); bind('dr-due', pay[3]);
     const first = c[1].textContent.trim() === 'Iryna Chelombitko';
     if (!first) {
       const fits = ['Kungsleden in full, 12 days; Ben Nevis by the CMD arête. Longest day 1,600 m up, 10 hours.', 'Two summers of hut-to-hut in the Dolomites; via ferrata grade C. Longest day 1,200 m up, 8 hours.', 'GR20 north half; Snowdon horseshoe twice. Longest day 1,300 m up, 9 hours.'];
       const h = (rr.name.length + n + c[1].textContent.length) % 3;
-      bind('dr-fit', st === 'Waitlist' ? 'Answers come after a place opens.' : fits[h]);
-      bind('dr-fit-flag', st === 'Waitlist' || st === 'Cancelled' ? '' : `<span style="width:8px;height:8px;background:${INK}"></span>Matches grade ${rr.g}`);
+      bind('dr-fit', st === 'Waitlist' ? 'Answers come after a place opens.' : st === 'Overdue' ? 'No answers yet. The fitness check opens once the deposit is in.' : fits[h]);
+      bind('dr-fit-flag', st === 'Waitlist' || st === 'Cancelled' || st === 'Overdue' ? '' : `<span style="width:8px;height:8px;background:${INK}"></span>Matches grade ${rr.g}`);
       const row = (a, b) => `<div style="display:grid;grid-template-columns:64px 1fr;gap:12px;padding:9px 0;border-top:1px solid #14181A26;font-size:14px"><span style="color:#4A5458;font-variant-numeric:tabular-nums">${a}</span><span>${b}</span></div>`;
-      const bk = ['3 Oct', '17 Oct', '2 Nov', '9 Nov', '14 Nov', '21 Nov'][h + (n % 3)];
-      let hist = st === 'Waitlist' ? row(bk, `Joined the waitlist for ${n} place${n > 1 ? 's' : ''}`) : row(bk, `Booked ${n} place${n > 1 ? 's' : ''}, deposit ${eur(dep400)} by card`);
+      const bk = r.dataset.bd || '14 Nov';
+      let hist = st === 'Waitlist' ? row(bk, `Joined the waitlist for ${n} place${n > 1 ? 's' : ''}`) : st === 'Overdue' ? row(bk, `Booked ${n} place${n > 1 ? 's' : ''}, card declined`) + row(bk.replace(/^\d+/, (x) => +x + 2), `Deposit ${eur(dep400)} was due, place held until 27 Nov`)
+        : st === 'Cancelled' ? '' : row(bk, `Booked ${n} place${n > 1 ? 's' : ''}, deposit ${eur(dep400)} by card`);
       if (st === 'Paid') hist += row(bk, `Paid in full, ${eur(price)}`);
-      if (st === 'Cancelled') hist += row('20 Nov', `Cancelled, deposit ${eur(dep400)} refunded`);
-      if (st === 'Deposit paid' || st === 'Overdue') hist += row(due.replace(/ (\w{3})\w*/, ' $1'), `Balance ${amt || eur(price - dep400)} due`);
+      if (st === 'Cancelled') hist += row(bk, `Cancelled, deposit ${eur(dep400)} refunded`);
+      if (st === 'Deposit paid' || st === 'Overdue') hist += row(due.replace(/ (\w{3})\w*/, ' $1'), `Balance ${st === 'Overdue' ? eur(price - dep400) : amt || eur(price - dep400)} due`);
       bind('dr-hist', hist);
     } else { if (window.__drFirst) bind('dr-hist', window.__drFirst); bind('dr-fit', __fit0); bind('dr-fit-flag', __flag0); bind('dr-seats', __seats0); }
     bind('dr-status', st);
@@ -698,10 +717,10 @@ if (page === 'agency-departures') {
     const d = DD[r.dataset.dep], g = d.group, sum = (f) => g.filter(f).reduce((a, x) => a + x.p, 0);
     bind('ro-name', d.name); bind('ro-dates', d.d + ' 2027'); bind('ro-guide', 'Guide ' + d.guide);
     $('[data-b="ro-seats"]').innerHTML = r.children[2].innerHTML;
-    bind('ro-paid', `${sum((x) => x.pay === 'Paid')}/${d.taken}`); bind('ro-fit', `${sum((x) => x.fit === 'Done')}/${d.taken}`); bind('ro-kit', `${sum((x) => x.kit === 20)}/${d.taken}`);
+    bind('ro-paid', `${sum((x) => x.pay === 'Paid')}/${d.taken}`); bind('ro-fit', `${sum((x) => x.fit !== 'Not started')}/${d.taken}`); bind('ro-kit', `${sum((x) => x.kit === 20)}/${d.taken}`);
     $('[data-b="ro-list"]').innerHTML = g.length ? g.map((x) => `<div style="display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:10px 0;border-top:1px solid #14181A1F;font-size:14px">
-<span style="font-weight:700">${x.n}${x.p > 1 ? ` <span style="font-weight:400;color:#4A5458">+${x.p - 1}</span>` : ''}</span><span style="display:flex;align-items:center;gap:7px;justify-content:flex-end">${dot(x.pay === 'Overdue' ? ORANGE : x.pay === 'Paid' ? INK : '#8B9497')}${x.pay}</span>
-<span style="font-size:13px;color:#4A5458">Fitness: ${x.fit}</span><span style="font-size:13px;color:${x.fit === 'No slot' ? ORANGE : '#4A5458'};text-align:right">Kit ${x.kit} of 20</span></div>`).join('') : '<div style="padding:10px 0;font-size:14px;color:#4A5458">Nobody has booked yet.</div>';
+<span style="font-weight:700">${x.n}${x.p > 1 ? ` <span style="font-weight:400;color:#4A5458">+${x.p - 1}</span>` : ''}</span><span style="display:flex;align-items:center;gap:7px;justify-content:flex-end">${dot(x.pay === 'Overdue' ? ORANGE : x.pay === 'Paid' ? INK : '#8B9497')}${x.pay === 'Overdue' ? 'Deposit overdue' : x.pay === 'Paid' ? 'Paid in full' : x.pay}</span>
+<span style="font-size:13px;color:${x.fit === 'Not started' ? ORANGE : '#4A5458'}">Fitness: ${x.fit.toLowerCase()}</span><span style="font-size:13px;color:#4A5458;text-align:right">Booked ${x.bd_s}, kit list ${x.kit} of 20</span></div>`).join('') : '<div style="padding:10px 0;font-size:14px;color:#4A5458">Nobody has booked yet.</div>';
   };
   rows.forEach((r) => { r.addEventListener('click', () => open(r)); r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r); } }); });
   chipset('data-dm', (m) => rows.forEach((r) => { r.style.display = m === 'all' || r.dataset.m === m ? '' : 'none'; }));
@@ -713,10 +732,10 @@ if (page === 'agency-guides') chipset('data-gl', (l) => $$('[data-guide]').forEa
 if (page === 'agency-rentals') {
   chipset('data-dp', (d) => $$('[data-depot]').forEach((r) => { r.style.display = d === 'all' || r.dataset.depot === d ? '' : 'none'; }));
   $$('[data-packed]').forEach((b) => b.addEventListener('click', () => {
-    const on = b.textContent !== 'Packed'; b.textContent = on ? 'Packed' : 'Mark packed';
+    const on = b.textContent !== 'Done'; b.textContent = on ? 'Done' : 'Set aside';
     Object.assign(b.style, on ? { background: INK, color: SNOW } : { background: 'transparent', color: INK });
     b.closest('[data-pack]').style.opacity = on ? '.55' : '1';
-    bind('pack-n', `${$$('[data-packed]').filter((x) => x.textContent === 'Packed').length} of 4 packed`);
+    bind('pack-n', `${$$('[data-packed]').filter((x) => x.textContent === 'Done').length} of 4 set aside`);
   }));
 }
 if (page === 'agency-payouts') {
@@ -725,10 +744,10 @@ if (page === 'agency-payouts') {
   $$('[data-approve]').forEach((b) => b.addEventListener('click', () => {
     const r = b.closest('tr'), a = +b.dataset.approve, due = $('[data-b="k-due"]'), paid = $('[data-b="k-paid"]');
     due.dataset.v = +due.dataset.v - a; paid.dataset.v = +paid.dataset.v + a; due.textContent = eur(+due.dataset.v); paid.textContent = eur(+paid.dataset.v);
-    r.dataset.po = 'Paid'; const st = r.querySelector('[data-po-st]'); st.children[0].style.background = INK; st.children[1].textContent = 'Paid';
+    r.dataset.po = 'Retainer paid'; const st = r.querySelector('[data-po-st]'); st.children[0].style.background = INK; st.children[1].textContent = 'Retainer paid';
     b.remove(); const left = $$('[data-approve]').length;
-    bind('k-due-s', left ? `${left} payout${left > 1 ? 's' : ''} wait for you` : 'Nothing waits for you'); bind('k-paid-s', `${$$('[data-po="Paid"]').length} payouts`);
-    toast(`${eur(a)} sent to ${r.children[0].textContent}`);
+    bind('k-due-s', left ? `${left} retainer${left > 1 ? 's wait' : ' waits'} for you` : 'Nothing waits for you'); bind('k-paid-s', `${$$('[data-po="Retainer paid"]').length} retainers paid`);
+    toast(`Retainer ${eur(a)} approved for ${r.children[0].textContent}. Concept: no money moves.`, 4200);
   }));
 }
 /* ================================================================ FINISHING: dialogs, waitlist, contact, map view, phone filters */
@@ -780,9 +799,7 @@ if (page === 'trips') {
   });
 }
 if (page === 'agency') {
-  const KP = { week: ['Bookings, this week', '14', '+3 on last week', 'Revenue booked', '€26,480', '€9,700 still to collect', 'Groups filled, July', '78%', '69 of 88 places', 'Waitlist', '23', '9 on Lyngen in July'],
-    month: ['Bookings, November', '46', '+12 on October', 'Revenue booked', '€84,320', '€31,900 still to collect', 'Groups filled, summer', '71%', '113 of 160 places', 'Waitlist', '23', '9 on Lyngen in July'],
-    season: ['Bookings, summer 2027', '128', '26 departures on sale', 'Revenue booked', '€241,900', '€96,300 still to collect', 'Groups filled, summer', '71%', '113 of 160 places', 'Waitlist', '23', '5 routes have a list'] };
+  const KP = window.KOTE_KP || {};
   const h1 = $('main h1') || $('h1'), TT = { week: 'This week at a glance', month: 'Summer 2027 at a glance', season: 'The whole season at a glance' };
   const tiles = h1 ? [...h1.closest('main').querySelectorAll('div')].filter((d) => d.children.length === 3 && /font-size: 40px/.test(d.children[1].getAttribute('style') || '')) : [];
   $$('[data-range]').forEach((c) => { const n = c.cloneNode(true); c.replaceWith(n); });
@@ -793,7 +810,8 @@ if (page === 'agency-bookings' && $('[data-pg-go]')) {
   let pg = 1; const all = $$('tbody tr'), rowPg = (r) => +(r.dataset.pg || 1);
   const active = () => { const c = $$('[data-st]').find((x) => x.getAttribute('aria-pressed') === 'true'); return c ? c.dataset.st : 'all'; };
   const paint = () => { const f = active();
-    if (f === 'all') { all.forEach((r) => { r.style.display = rowPg(r) === pg ? '' : 'none'; }); bind('pg-n', pg === 1 ? '1 to 12 of 312' : '13 to 24 of 312'); }
+    if (f === 'all') { all.forEach((r) => { r.style.display = rowPg(r) === pg ? '' : 'none'; }); const tot = ($('[data-b="pg-n"]') || {}).dataset.total || '';
+      bind('pg-n', pg === 1 ? `1 to 12 of ${tot}` : `13 to 24 of ${tot}`); }
     else bind('pg-n', `${all.filter((r) => r.style.display !== 'none').length} shown`);
     $$('[data-pg-go]').forEach((a) => { a.style.opacity = f !== 'all' || +a.dataset.pgGo === pg ? '.35' : '1'; }); };
   $$('[data-pg-go]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (active() !== 'all') return; pg = +a.dataset.pgGo; paint(); }));
@@ -804,7 +822,7 @@ byText('Message the guide').forEach((b) => { if (b.dataset.msgGuide === undefine
 if (page === 'agency-bookings') {
   const who = () => ((($('[data-drawer]') || document).querySelector('[data-b="dr-name"]') || {}).textContent || 'the traveller').trim();
   byText('Book the call').forEach((b) => b.addEventListener('click', () => toast('Call slot offered for the fitness call. Concept: nothing is sent.', 4200)));
-  byText('Send reminder').forEach((b) => b.addEventListener('click', () => toast('Balance reminder drafted. Concept: no email is sent.', 4200)));
+  byText('Send reminder').forEach((b) => b.addEventListener('click', () => toast(`Payment reminder drafted for ${who()}. Concept: no email is sent.`, 4200)));
   byText('Move date').forEach((b) => b.addEventListener('click', () => ask('Move to another date', 'Moving is free until eight weeks before the start.', [{ l: 'New departure', n: 'd', opts: ['8 to 13 Jul, 3 places left', '5 to 10 Aug, 2 places left', '19 to 24 Aug, 5 places left'] }], 'Move', (v) => toast(`Moved to ${v.d.split(',')[0]}. Concept: nothing is stored.`, 4200))));
 }
 if (!MOB && /^agency/.test(page || '') && document.documentElement.clientWidth < 760) {
