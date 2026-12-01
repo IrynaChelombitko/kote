@@ -37,7 +37,8 @@ try { S = Object.assign({}, def, JSON.parse(localStorage.getItem('kote') || '{}'
 if (!RT[S.route]) S.route = 'hero';
 S.ex = Object.assign({}, EX0, S.ex || {});
 if (typeof S.saved !== 'object' || !S.saved) S.saved = S.saved ? { hero: true } : {};
-const save = () => { try { localStorage.setItem('kote', JSON.stringify(S)); } catch (e) {} };
+const clampEx = () => { try { allowed().forEach((x) => { if (x.per && (S.ex[x.k] || 0) > S.n) S.ex[x.k] = S.n; }); } catch (e) {} };
+const save = () => { clampEx(); try { localStorage.setItem('kote', JSON.stringify(S)); } catch (e) {} };
 let R = RT[S.route] || RT.hero;
 const DEPS = () => R.deps;
 const PRICE = () => R.price;
@@ -52,6 +53,7 @@ const depositDue = () => (S.pay === 'full' ? total() : DEPOSIT * S.n);
 const dateOf = (a) => new Date(a[0], a[1], a[2]);
 const fmtDay = (dt) => dt.getDate() + ' ' + dt.toLocaleString('en-GB', { month: 'long' });
 const balanceDate = (d = dep()) => { const t = dateOf(d.start); t.setDate(t.getDate() - 56); return fmtDay(t); };
+const callDay = (d = dep()) => { const t = dateOf(d.start); t.setDate(t.getDate() - 57); return fmtDay(t); };
 const MAXN = () => Math.min(4, free());
 /* switch the booking in progress to another route */
 const useRoute = (k) => {
@@ -61,6 +63,7 @@ const useRoute = (k) => {
 };
 if (!R.deps[S.dep] || free() < 1) S.dep = R.defdep;
 if (S.n > MAXN()) S.n = Math.max(1, MAXN());
+clampEx();
 const routeUrl = (k = S.route) => P('route-' + RT[k].slug + '.html');
 
 /* ---------- toast ---------- */
@@ -195,14 +198,44 @@ if (page === 'home') {
 if (page === 'search') {
   const arts = $$('[data-route]');
   const list = arts.length ? arts[0].parentElement : null;
-  const F = { reg: new Set(['Norway', 'Sweden', 'Svalbard']), month: 'Jul', grades: new Set([4, 5]), sort: 'next' };
+  const F = { reg: new Set(['Norway', 'Sweden', 'Svalbard']), month: 'Jul', grades: new Set([4, 5]), sort: 'next', days: [4, 8], price: [1500, 4000], left: true, german: false, kit: true };
+  const MI = { Jun: 5, Jul: 6, Aug: 7, Sep: 8 }, GL = window.KOTE_GLANG || {};
+  const inMonth = (k) => (RT[k] ? RT[k].deps.filter((x) => x.start[1] === MI[F.month]) : []);
+  const ranges = {};
+  const makeRange = (label, min, max, step, val, fmt) => {
+    const head = $$('span').find((x) => x.textContent.trim() === label); if (!head) return;
+    const col = head.parentElement.parentElement, box = col.querySelector('div[style*="height: 18px"]'), txt = head.nextElementSibling;
+    if (!box) return;
+    const [, fill, h1, h2] = box.children, pct = (v) => ((v - min) / (max - min)) * 100;
+    box.style.cursor = 'pointer'; box.style.touchAction = 'none';
+    [h1, h2].forEach((h, i) => { h.tabIndex = 0; h.setAttribute('role', 'slider'); h.setAttribute('aria-label', label + (i ? ', maximum' : ', minimum')); h.setAttribute('aria-valuemin', min); h.setAttribute('aria-valuemax', max); h.style.cursor = 'grab'; });
+    const paint = () => { const a = pct(val[0]), b = pct(val[1]); fill.style.left = a + '%'; fill.style.right = (100 - b) + '%'; h1.style.left = `calc(${a}% - 8px)`; h2.style.left = `calc(${b}% - 8px)`;
+      h1.setAttribute('aria-valuenow', val[0]); h2.setAttribute('aria-valuenow', val[1]); h1.setAttribute('aria-valuetext', fmt(val[0])); h2.setAttribute('aria-valuetext', fmt(val[1])); txt.textContent = `${fmt(val[0])} to ${fmt(val[1])}`; };
+    const setV = (i, v) => { v = Math.round(Math.min(max, Math.max(min, v)) / step) * step; if (i === 0) v = Math.min(v, val[1]); else v = Math.max(v, val[0]); if (v === val[i]) return; val[i] = v; paint(); apply(); };
+    let drag = -1;
+    const at = (e) => { const r = box.getBoundingClientRect(); return min + ((e.clientX - r.left) / r.width) * (max - min); };
+    box.addEventListener('pointerdown', (e) => { const v = at(e); drag = Math.abs(v - val[0]) <= Math.abs(v - val[1]) ? 0 : 1; if (val[0] === val[1]) drag = v > val[1] ? 1 : 0; box.setPointerCapture(e.pointerId); setV(drag, v); e.preventDefault(); });
+    box.addEventListener('pointermove', (e) => { if (drag > -1) setV(drag, at(e)); });
+    const end = () => { drag = -1; }; box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+    [h1, h2].forEach((h, i) => h.addEventListener('keydown', (e) => { const d = { ArrowLeft: -step, ArrowDown: -step, ArrowRight: step, ArrowUp: step }[e.key]; if (d) { e.preventDefault(); setV(i, val[i] + d); } }));
+    ranges[label] = { val, paint, min, max };
+    paint();
+  };
+  const checks = { 'Only departures with places left': 'left', 'Guide speaks German': 'german', 'Rental kit available': 'kit' };
+  $$('label[data-check]').forEach((l) => { const t = (l.textContent || '').trim(); const key = Object.keys(checks).find((k) => t.startsWith(k)); if (!key) return;
+    l.dataset.fx = checks[key]; setCheck(l, F[checks[key]]); l.addEventListener('k-change', () => { F[checks[key]] = !!l.dataset.on; apply(); }); });
   const MONTHS = { Jun: 'June', Jul: 'July', Aug: 'August', Sep: 'September' };
   const LOGOS = window.KOTE_LOGOS || {};
   const apply = () => {
     let shown = [];
     arts.forEach((a) => {
       const d = a.dataset;
-      const ok = F.reg.has(d.reg) && F.grades.has(+d.g) && d.months.split(',').includes(F.month);
+      const k = d.route, r = RT[k] || {}, ds = inMonth(k);
+      const ok = F.reg.has(d.reg) && F.grades.has(+d.g) && d.months.split(',').includes(F.month)
+        && (!r.days || (r.days >= F.days[0] && r.days <= F.days[1])) && +d.price >= F.price[0] && +d.price <= F.price[1]
+        && (!F.left || ds.some((x) => x.taken < 8))
+        && (!F.german || ds.some((x) => /German/.test(GL[x.guide] || '')))
+        && (!F.kit || Object.keys(r.extras || {}).some((x) => x !== 'insurance'));
       a.style.display = ok ? 'flex' : 'none';
       if (ok) shown.push(a);
     });
@@ -210,7 +243,7 @@ if (page === 'search') {
     arts.slice().sort((x, y) => key(x) - key(y)).forEach((a) => list.insertBefore(a, $('[data-list-end]', list)));
     const n = shown.length;
     bind('count', `${n || 'No'} route${n === 1 ? '' : 's'} for ${MONTHS[F.month]}`);
-    bind('count-foot', n ? `Showing all ${n}` : 'Nothing matches. Try another month or tick more regions.');
+    bind('count-foot', n ? `Showing all ${n}` : 'Nothing matches. Try another month, widen the price or untick a filter.');
     bind('reg-val', F.reg.size ? [...F.reg].slice(0, 3).join(', ') + (F.reg.size > 3 ? ' +' + (F.reg.size - 3) : '') : 'Anywhere');
     bind('month-val', MONTHS[F.month] + ' 2027');
     const gs = [...F.grades].sort();
@@ -231,10 +264,15 @@ if (page === 'search') {
   $$('[data-f-clear]').forEach((b) => b.addEventListener('click', (e) => {
     e.preventDefault(); e.stopPropagation();
     F.reg = new Set(['Norway', 'Sweden', 'Iceland', 'Faroe Islands', 'Svalbard']); F.grades = new Set([1, 2, 3, 4, 5]);
+    F.left = false; F.german = false; F.kit = false;
+    $$('label[data-fx]').forEach((l) => setCheck(l, false));
+    Object.values(ranges).forEach((g) => { g.val[0] = g.min; g.val[1] = g.max; g.paint(); });
     $$('label[data-f-reg]').forEach((l) => setCheck(l, true));
     $$('[data-f-grade]').forEach((x) => press(x, true, CHIP_ON, CHIP_OFF)); apply();
   }));
   $$('[data-f-update]').forEach((b) => b.addEventListener('click', () => { apply(); toast('Filters applied'); }));
+  makeRange('Length', 2, 10, 1, F.days, (v) => v + ' days');
+  makeRange('Price per person', 1000, 4500, 100, F.price, (v) => eur(v));
   apply();
 }
 
@@ -429,8 +467,8 @@ if (page === 'booked') {
   bind('seat-note', `The orange square${n > 1 ? 's are' : ' is'} you. ${left ? left + ' place' + (left > 1 ? 's' : '') + ' still open.' : 'The group is full.'}`);
   $$('[data-r-night]').forEach((im) => { im.src = TR.night[0]; im.style.objectPosition = TR.night[2]; im.alt = TR.night[1]; });
   bind('night-cap', TR.night[1]);
-  const st = dateOf(d.start), call = new Date(st); call.setDate(call.getDate() - 59); const meet = new Date(st); meet.setDate(meet.getDate() - 1);
-  bind('next-call-date', 'Week of ' + fmtDay(call));
+  const st = dateOf(d.start), meet = new Date(st); meet.setDate(meet.getDate() - 1);
+  bind('next-call-date', callDay(d) + ', 18:30');
   bind('next-call', `${d.guide.split(' ')[0]}, your guide, calls ${n === 2 ? 'you both' : n > 2 ? 'you all' : 'you'}. 20 minutes.`);
   bind('next-bal-date', TRIP.due);
   bind('next-bal', t.pay === 'full' ? 'Nothing left to pay. Paid in full today.' : `Balance ${eur(TRIP.balance)} due. We remind you a week before.`);
@@ -454,6 +492,8 @@ if (page === 'trips') {
   bind('days', days);
   bind('trip-line', `${d.full}, guide ${d.guide}`);
   bind('trip-n', `Next trip, ${t.n} traveller${t.n > 1 ? 's' : ''}`);
+  $$('div').filter((e) => !e.children.length && /^Booked for \d/.test(e.textContent.trim())).forEach((e) => { e.textContent = `Booked for ${callDay(d)}, 18:30`; });
+  $$('div').filter((e) => !e.children.length && /^Fitness call with /.test(e.textContent.trim())).forEach((e) => { e.textContent = `Fitness call with ${d.guide.split(' ')[0]}`; });
   bind('bal-due', t.pay === 'full' ? 'Paid in full' : `Due ${TRIP.due}`);
   bind('bal-title', t.pay === 'full' ? 'Balance' : `Balance ${eur(TRIP.balance)}`);
   bind('dep-title', `${t.pay === 'full' ? 'Paid in full' : 'Deposit'} ${eur(t.pay === 'full' ? TRIP.total : DEPOSIT * t.n)}`);
@@ -596,15 +636,46 @@ if (page === 'pay') {
 if (page === 'agency-bookings') {
   const rows = $$('[data-bk]');
   const drawer = $('[data-drawer]');
+  const drawerDisp = drawer ? drawer.style.display : '';
+  window.__drFirst = ($('[data-b="dr-hist"]') || {}).innerHTML;
+  const __fit0 = ($('[data-b="dr-fit"]') || {}).innerHTML, __flag0 = ($('[data-b="dr-fit-flag"]') || {}).innerHTML;
+  const __seats0 = ($('[data-b="dr-seats"]') || {}).innerHTML;
   const open = (r) => {
     rows.forEach((x) => { x.style.background = x === r ? '#FFFFFF' : ''; x.style.boxShadow = x === r ? `inset 3px 0 0 ${ORANGE}` : ''; });
     const c = r.children;
     bind('dr-id', c[0].textContent); bind('dr-name', c[1].textContent);
     bind('dr-sub', +c[3].textContent > 1 ? `+${+c[3].textContent - 1} traveller${+c[3].textContent > 2 ? 's' : ''}` : 'Travels alone');
-    bind('dr-dep', c[2].textContent);
-    bind('dr-status', c[4].textContent.trim());
-    bind('dr-next', c[5].textContent.trim() || 'Nothing due');
-    drawer.style.display = '';
+    // the drawer shows this booking, not the sample one it was designed with
+    const [rn, rd] = c[2].textContent.split(',').map((x) => x.trim()), n = +c[3].textContent || 1, st = c[4].textContent.trim(), nx = c[5].textContent.trim();
+    const rk = Object.keys(RT).find((k) => RT[k].name.startsWith(rn)) || 'hero', rr = RT[rk];
+    const M = { Jun: 5, Jul: 6, Aug: 7 }, [dd, mm] = (rd || '').split(' ');
+    const dp = rr.deps.find((x) => x.start[1] === M[mm] && x.start[2] === +dd) || rr.deps[0];
+    bind('dr-route', rr.name); bind('dr-dep', `${dp.full.replace(/ 2027$/, '')}, guide ${dp.guide}`);
+    const img = drawer.querySelector('img'); if (img) { img.src = rr.photo; img.style.objectPosition = rr.pos; }
+    const mine = Math.min(n, 8), others = Math.max(0, Math.min(8 - mine, dp.taken - (st === 'Waitlist' || st === 'Cancelled' ? 0 : mine)));
+    let sq = ''; for (let i = 0; i < 8; i++) sq += `<span style="display:block;width:10px;height:10px;${i < others ? 'background:' + INK : i < others + (st === 'Waitlist' || st === 'Cancelled' ? 0 : mine) ? 'background:' + ORANGE : 'box-sizing:border-box;border:1.5px solid ' + INK}"></span>`;
+    bind('dr-seats', sq);
+    const due = balanceDate(dp), price = rr.price * n, dep400 = DEPOSIT * n, amt = (nx.match(/€\d{1,3}(?:,\d{3})*/) || [''])[0];
+    const pay = { Paid: ['Paid', eur(price), 'Balance', 'Nothing due'], 'Deposit paid': ['Paid', eur(dep400), 'Due ' + due, amt || eur(price - dep400)], Overdue: ['Paid', eur(dep400), 'Overdue', amt || eur(price - dep400)],
+      Waitlist: ['Paid', '€0', 'Waitlist', nx || 'Position 1'], Cancelled: ['Refunded', eur(dep400), 'Balance', 'Nothing due'] }[st] || ['Paid', eur(dep400), 'Next', nx || '—'];
+    bind('dr-paid-l', pay[0]); bind('dr-paid', pay[1]); bind('dr-due-l', pay[2]); bind('dr-due', pay[3]);
+    const first = c[1].textContent.trim() === 'Iryna Chelombitko';
+    if (!first) {
+      const fits = ['Kungsleden in full, 12 days; Ben Nevis by the CMD arête. Longest day 1,600 m up, 10 hours.', 'Two summers of hut-to-hut in the Dolomites; via ferrata grade C. Longest day 1,200 m up, 8 hours.', 'GR20 north half; Snowdon horseshoe twice. Longest day 1,300 m up, 9 hours.'];
+      const h = (rr.name.length + n + c[1].textContent.length) % 3;
+      bind('dr-fit', st === 'Waitlist' ? 'Answers come after a place opens.' : fits[h]);
+      bind('dr-fit-flag', st === 'Waitlist' || st === 'Cancelled' ? '' : `<span style="width:8px;height:8px;background:${INK}"></span>Matches grade ${rr.g}`);
+      const row = (a, b) => `<div style="display:grid;grid-template-columns:64px 1fr;gap:12px;padding:9px 0;border-top:1px solid #14181A26;font-size:14px"><span style="color:#4A5458;font-variant-numeric:tabular-nums">${a}</span><span>${b}</span></div>`;
+      const bk = ['3 Oct', '17 Oct', '2 Nov', '9 Nov', '14 Nov', '21 Nov'][h + (n % 3)];
+      let hist = st === 'Waitlist' ? row(bk, `Joined the waitlist for ${n} place${n > 1 ? 's' : ''}`) : row(bk, `Booked ${n} place${n > 1 ? 's' : ''}, deposit ${eur(dep400)} by card`);
+      if (st === 'Paid') hist += row(bk, `Paid in full, ${eur(price)}`);
+      if (st === 'Cancelled') hist += row('20 Nov', `Cancelled, deposit ${eur(dep400)} refunded`);
+      if (st === 'Deposit paid' || st === 'Overdue') hist += row(due.replace(/ (\w{3})\w*/, ' $1'), `Balance ${amt || eur(price - dep400)} due`);
+      bind('dr-hist', hist);
+    } else { if (window.__drFirst) bind('dr-hist', window.__drFirst); bind('dr-fit', __fit0); bind('dr-fit-flag', __flag0); bind('dr-seats', __seats0); }
+    bind('dr-status', st);
+    bind('dr-next', nx || 'Nothing due');
+    drawer.style.display = drawerDisp && drawerDisp !== 'none' ? drawerDisp : 'flex';
   };
   rows.forEach((r) => { r.style.cursor = 'pointer'; r.addEventListener('click', () => open(r)); });
   $$('[data-drawer-x]').forEach((b) => b.addEventListener('click', () => { drawer.style.display = 'none'; rows.forEach((x) => { x.style.background = ''; x.style.boxShadow = ''; }); }));
@@ -690,12 +761,16 @@ if (page === 'search' && window.KOTE_MAPS) {
   };
   if (mb && lb) { mb.addEventListener('click', () => view(true)); lb.addEventListener('click', () => view(false)); }
 }
+$$('[data-wl]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); window.koteWaitlist && window.koteWaitlist(a.dataset.wl, (RT.sarek || {}).name || 'Sarek'); }));
 if (page === 'search' && $('[data-mg]')) {
-  const MF = { g: 'all', r: 'all' }, cards = $$('article[data-g]');
-  const run = () => { let n = 0; cards.forEach((c) => { const ok = (MF.g === 'all' || c.dataset.g === MF.g) && (MF.r === 'all' || c.dataset.reg === MF.r); c.style.display = ok ? 'flex' : 'none'; n += ok; });
+  const MF = { g: new Set(), r: 'all' }, cards = $$('article[data-g]');
+  (qs.get('g') || '').split(',').filter((x) => /^[1-5]$/.test(x)).forEach((x) => MF.g.add(x));
+  const run = () => { let n = 0; cards.forEach((c) => { const ok = (!MF.g.size || MF.g.has(c.dataset.g)) && (MF.r === 'all' || c.dataset.reg === MF.r); c.style.display = ok ? 'flex' : 'none'; n += ok; });
+    $$('[data-mg]').forEach((x) => press(x, x.dataset.mg === 'all' ? !MF.g.size : MF.g.has(x.dataset.mg), CHIP_ON, CHIP_OFF));
     bind('m-count', n ? `${n} route${n === 1 ? '' : 's'} this summer` : 'No routes match'); bind('m-sorted', n ? 'Sorted by next departure' : 'Try another grade or region.'); };
-  const set = (attr, key) => { const cs = $$(`[${attr}]`); cs.forEach((c) => c.addEventListener('click', () => { cs.forEach((x) => press(x, x === c, CHIP_ON, CHIP_OFF)); MF[key] = c.getAttribute(attr); run(); })); };
-  set('data-mg', 'g'); set('data-mr', 'r');
+  $$('[data-mg]').forEach((c) => c.addEventListener('click', () => { const v = c.dataset.mg; if (v === 'all') MF.g.clear(); else MF.g.has(v) ? MF.g.delete(v) : MF.g.add(v); run(); }));
+  const rs = $$('[data-mr]'); rs.forEach((c) => c.addEventListener('click', () => { rs.forEach((x) => press(x, x === c, CHIP_ON, CHIP_OFF)); MF.r = c.dataset.mr; run(); }));
+  run();
 }
 if (page === 'trips') {
   $$('a[href="#"]').forEach((a) => { const row = a.closest('div[style*="grid"]') || a.parentElement, t = row.textContent;
