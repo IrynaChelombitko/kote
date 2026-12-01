@@ -9,9 +9,9 @@ const P = (f) => (MOB ? 'm-' : '') + f;
 
 /* ---------- fit the fixed-width design to the window ---------- */
 const fit = () => {
-  const w = MOB ? 390 : 1440;
-  let z = window.innerWidth / w;
-  if (!MOB) z = Math.min(1.25, Math.max(0.5, z));
+  const vw = document.documentElement.clientWidth || window.innerWidth; // clientWidth leaves out a classic scrollbar
+  let z = vw / (MOB ? 390 : 1440);
+  z = MOB ? Math.min(z, 1.15) : Math.min(1.25, vw < 760 ? z : Math.max(0.5, z));
   root.style.zoom = z;
   window.__z = z;
 };
@@ -122,7 +122,9 @@ $$('label[data-check]').forEach((l) => {
 const bind = (k, v) => $$(`[data-b="${k}"]`).forEach((e) => { e.innerHTML = v; });
 const setLogo = (top) => { const L = (MOB ? window.KOTE_LOGOS_M : window.KOTE_LOGOS) || {}; if (L[top]) $$('[data-logo]').forEach((e) => { e.innerHTML = L[top]; }); };
 const qs = new URLSearchParams(location.search);
-const flash = sessionStorage.getItem('kote-toast'); if (flash) { sessionStorage.removeItem('kote-toast'); setTimeout(() => toast(flash), 400); }
+let flash = null; try { flash = sessionStorage.getItem('kote-toast'); if (flash) sessionStorage.removeItem('kote-toast'); } catch (e) {}
+if (flash) setTimeout(() => toast(flash), 400);
+$$('[data-reset]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); try { localStorage.removeItem('kote'); sessionStorage.setItem('kote-toast', 'The prototype starts again from the beginning.'); } catch (x) {} location.href = P('index.html'); }));
 
 /* ---------- mobile menu ---------- */
 const menuBtn = $('[aria-label="Menu"]');
@@ -394,7 +396,7 @@ if (page && page.startsWith('book')) {
     if (!S.terms) { toast('Tick the cancellation terms first'); return; }
     b.textContent = 'Booking…';
     S.trip = { route: S.route, dep: S.dep, n: S.n, pay: S.pay, ex: Object.assign({}, S.ex) }; save();
-    sessionStorage.setItem('kote-toast', 'Booked in the prototype. Design concept: no payment was taken.');
+    try { sessionStorage.setItem('kote-toast', 'Booked in the prototype. Design concept: no payment was taken.'); } catch (e) {}
     setTimeout(() => { location.href = P('booked.html'); }, 700);
   }));
   $$('label[data-share]').forEach((l) => { setCheck(l, S.share); l.addEventListener('k-change', () => { S.share = !!l.dataset.on; save(); }); });
@@ -584,7 +586,7 @@ if (page === 'pay') {
       if (paid) return;
       b.textContent = 'Paying…';
       S.trip = Object.assign({}, t, { pay: 'full' }); save();
-      sessionStorage.setItem('kote-toast', 'Balance marked as paid. Design concept: no money was taken.');
+      try { sessionStorage.setItem('kote-toast', 'Balance marked as paid. Design concept: no money was taken.'); } catch (e) {}
       setTimeout(() => { location.href = P('my-trips.html'); }, 700);
     });
   });
@@ -729,5 +731,13 @@ if (page === 'agency-bookings') {
   byText('Book the call').forEach((b) => b.addEventListener('click', () => toast('Call slot offered for the fitness call. Concept: nothing is sent.', 4200)));
   byText('Send reminder').forEach((b) => b.addEventListener('click', () => toast('Balance reminder drafted. Concept: no email is sent.', 4200)));
   byText('Move date').forEach((b) => b.addEventListener('click', () => ask('Move to another date', 'Moving is free until eight weeks before the start.', [{ l: 'New departure', n: 'd', opts: ['8 to 13 Jul, 3 places left', '5 to 10 Aug, 2 places left', '19 to 24 Aug, 5 places left'] }], 'Move', (v) => toast(`Moved to ${v.d.split(',')[0]}. Concept: nothing is stored.`, 4200))));
+}
+if (!MOB && /^agency/.test(page || '') && document.documentElement.clientWidth < 760) {
+  const n = document.createElement('div');
+  n.setAttribute('role', 'note');
+  n.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:70;background:#14181A;color:#F3F5F4;font:500 15px/1.4 Archivo,Arial,sans-serif;padding:14px 16px;display:flex;gap:12px;align-items:flex-start';
+  n.innerHTML = '<span style="flex:1">The agency view is designed for a computer. Pinch to zoom here, or open it on a wider screen.</span><button type="button" aria-label="Close" style="font:inherit;font-size:20px;line-height:1;background:none;border:0;color:inherit;padding:0 2px;cursor:pointer">×</button>';
+  n.querySelector('button').addEventListener('click', () => n.remove());
+  document.body.appendChild(n);
 }
 })();
