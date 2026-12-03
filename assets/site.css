@@ -78,3 +78,6 @@ button:focus-visible,a:focus-visible,label:focus-visible,input:focus-visible{out
 .m-chips::-webkit-scrollbar{display:none}
 
 .k-ini{display:flex;align-items:center;gap:10px}.k-ini::before{content:attr(data-ini);width:30px;height:30px;border-radius:50%;background:#DCE3EA;color:#34404F;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none;line-height:1}
+button:not(:disabled):not([data-role]):not(.ag-who):hover{box-shadow:inset 0 0 0 100vmax #8A94A026}
+button:not(:disabled):not([data-role]):not(.ag-who):active{box-shadow:inset 0 0 0 100vmax #8A94A055;transform:translateY(1px)}
+button:disabled{opacity:.38;cursor:not-allowed}
