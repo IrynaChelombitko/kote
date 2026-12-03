@@ -651,6 +651,58 @@ if (page === 'pay') {
 }
 
 /* ================================================================ AGENCY */
+/* roles: the same CRM seen by operations, a guide and finance */
+if (page && page.startsWith('agency')) {
+  const ROLES = {
+    ops: { n: 'Marte Holm', t: 'Operations, Tromsø', i: 'MH', tabs: ['Dashboard', 'Bookings', 'Departures', 'Guides', 'Rentals', 'Payouts'], home: 'agency.html' },
+    guide: { n: 'Mats E.', t: 'Guide, Lyngen and Kebnekaise', i: 'ME', tabs: ['Departures', 'Guides', 'Rentals', 'Payouts'], home: 'agency-departures.html', g: 'Mats E.' },
+    finance: { n: 'Kari Nygaard', t: 'Finance, Tromsø', i: 'KN', tabs: ['Dashboard', 'Bookings', 'Payouts'], home: 'agency-bookings.html' },
+  };
+  let role = 'ops';
+  try { role = localStorage.getItem('kote-role') || 'ops'; } catch (e) {}
+  const qr = new URLSearchParams(location.search).get('role');
+  if (qr && ROLES[qr]) { role = qr; try { localStorage.setItem('kote-role', qr); } catch (e) {} }
+  if (!ROLES[role]) role = 'ops';
+  const R = ROLES[role];
+  window.KOTE_ROLE = role;
+  document.body.classList.add('role-' + role);
+  const st = document.createElement('style');
+  st.textContent = '.role-guide [data-money]{display:none!important}.role-guide .k-money{visibility:hidden!important}.role-guide [data-new-dep]{display:none!important}.ag-who:hover{background:#F3F5F414!important}.ag-who[aria-expanded=true]{background:#F3F5F41F!important}[data-role]:hover{background:#14181A12!important}';
+  document.head.appendChild(st);
+  const TAB = { agency: 'Dashboard', 'agency-bookings': 'Bookings', 'agency-departures': 'Departures', 'agency-guides': 'Guides', 'agency-rentals': 'Rentals', 'agency-payouts': 'Payouts' }[page];
+  if (TAB && !R.tabs.includes(TAB)) location.replace(R.home);
+  $$('.ag-a').forEach((a) => { if (!R.tabs.includes(a.querySelector('span').textContent)) a.style.display = 'none'; });
+  if (role === 'guide') $$('.ag-n').forEach((x) => x.remove());
+  bind('who-i', R.i); bind('who-n', R.n); bind('who-t', R.t);
+  $$('[data-role]').forEach((b) => { if (b.dataset.role === role) b.style.background = '#14181A1F'; });
+  const menu = $('[data-role-menu]'), wb = $('[data-role-btn]');
+  if (wb && menu) {
+    const show = (on) => { menu.hidden = !on; wb.setAttribute('aria-expanded', on ? 'true' : 'false'); };
+    wb.addEventListener('click', (e) => { e.stopPropagation(); show(menu.hidden); });
+    document.addEventListener('click', (e) => { if (!e.target.closest('[data-role-menu]')) show(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') show(false); });
+    $$('[data-role]').forEach((b) => b.addEventListener('click', () => {
+      const k = b.dataset.role; try { localStorage.setItem('kote-role', k); sessionStorage.setItem('kote-toast', `You now see the CRM as ${ROLES[k].n}, ${ROLES[k].t.split(',')[0].toLowerCase()}.`); } catch (e) {}
+      location.href = ROLES[k].tabs.includes(TAB) ? location.pathname.split('/').pop() + location.search.replace(/[?&]role=[^&]*/, '') : ROLES[k].home;
+    }));
+  }
+  if (role === 'guide' && page === 'agency-departures') {
+    $$('[data-dep]').forEach((r) => { if (r.children[3].textContent.trim() !== R.g) r.remove(); });
+    const n = $$('[data-dep]').length;
+    const all = $('[data-dm="all"]'); if (all) all.textContent = `All ${n}`;
+    const note = $('main h1 + div'); if (note) note.textContent = `Your ${n} departures in summer 2027. Pick one to see your group. Payments stay with the office.`;
+    const h = $('main h1'); if (h) h.textContent = 'Your departures';
+  }
+  if (role === 'guide' && page === 'agency-payouts') {
+    $$('[data-po]').forEach((r) => { if (r.children[0].textContent.trim() !== R.g) r.remove(); else { const a = r.querySelector('[data-approve]'); if (a) a.remove(); } });
+    const k = $('[data-b="k-paid"]'); if (k) k.parentElement.parentElement.style.display = 'none';
+    const note = $('main h1 + div'); if (note) note.textContent = 'Your retainers for summer 2027. The office approves them; the rest is paid per day once the group is back.';
+    const h = $('main h1'); if (h) h.textContent = 'Your retainers';
+  }
+  if (role === 'guide' && page === 'agency-guides') {
+    $$('[data-guide]').forEach((g) => { if (!g.textContent.includes(R.g)) g.style.opacity = '.45'; });
+  }
+}
 if (page === 'agency-bookings') {
   const rows = $$('[data-bk]');
   const drawer = $('[data-drawer]');
@@ -719,7 +771,7 @@ if (page === 'agency-departures') {
     $('[data-b="ro-seats"]').innerHTML = r.children[2].innerHTML;
     bind('ro-paid', `${sum((x) => x.pay === 'Paid')}/${d.taken}`); bind('ro-fit', `${sum((x) => x.fit !== 'Not started')}/${d.taken}`); bind('ro-kit', `${sum((x) => x.kit === 20)}/${d.taken}`);
     $('[data-b="ro-list"]').innerHTML = g.length ? g.map((x) => `<div style="display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:10px 0;border-top:1px solid #14181A1F;font-size:14px">
-<span style="font-weight:700">${x.n}${x.p > 1 ? ` <span style="font-weight:400;color:#4A5458">+${x.p - 1}</span>` : ''}</span><span style="display:flex;align-items:center;gap:7px;justify-content:flex-end">${dot(x.pay === 'Overdue' ? ORANGE : x.pay === 'Paid' ? INK : '#8B9497')}${x.pay === 'Overdue' ? 'Deposit overdue' : x.pay === 'Paid' ? 'Paid in full' : x.pay}</span>
+<span style="font-weight:700">${x.n}${x.p > 1 ? ` <span style="font-weight:400;color:#4A5458">+${x.p - 1}</span>` : ''}</span><span class="k-money" style="display:flex;align-items:center;gap:7px;justify-content:flex-end">${dot(x.pay === 'Overdue' ? ORANGE : x.pay === 'Paid' ? INK : '#8B9497')}${x.pay === 'Overdue' ? 'Deposit overdue' : x.pay === 'Paid' ? 'Paid in full' : x.pay}</span>
 <span style="font-size:13px;color:${x.fit === 'Not started' ? ORANGE : '#4A5458'}">Fitness: ${x.fit.toLowerCase()}</span><span style="font-size:13px;color:#4A5458;text-align:right">Booked ${x.bd_s}, kit list ${x.kit} of 20</span></div>`).join('') : '<div style="padding:10px 0;font-size:14px;color:#4A5458">Nobody has booked yet.</div>';
   };
   rows.forEach((r) => { r.addEventListener('click', () => open(r)); r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r); } }); });
