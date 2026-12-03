@@ -654,9 +654,9 @@ if (page === 'pay') {
 /* roles: the same CRM seen by operations, a guide and finance */
 if (page && page.startsWith('agency')) {
   const ROLES = {
-    ops: { n: 'Marte Holm', t: 'Operations, Tromsø', i: 'MH', tabs: ['Dashboard', 'Bookings', 'Departures', 'Guides', 'Rentals', 'Payouts'], home: 'agency.html' },
-    guide: { n: 'Mats E.', t: 'Guide, Lyngen and Kebnekaise', i: 'ME', tabs: ['Departures', 'Guides', 'Rentals', 'Payouts'], home: 'agency-departures.html', g: 'Mats E.' },
-    finance: { n: 'Kari Nygaard', t: 'Finance, Tromsø', i: 'KN', tabs: ['Dashboard', 'Bookings', 'Payouts'], home: 'agency-bookings.html' },
+    ops: { p: 'assets/img/p-marte-holm.webp', n: 'Marte Holm', t: 'Operations, Tromsø', i: 'MH', tabs: ['Dashboard', 'Bookings', 'Departures', 'Guides', 'Rentals', 'Payouts'], home: 'agency.html' },
+    guide: { p: 'assets/img/p-mats-e.webp', n: 'Mats E.', t: 'Guide, Lyngen and Kebnekaise', i: 'ME', tabs: ['Departures', 'Guides', 'Rentals', 'Payouts'], home: 'agency-departures.html', g: 'Mats E.' },
+    finance: { p: 'assets/img/p-kari-nygaard.webp', n: 'Kari Nygaard', t: 'Finance, Tromsø', i: 'KN', tabs: ['Dashboard', 'Bookings', 'Payouts'], home: 'agency-bookings.html' },
   };
   let role = 'ops';
   try { role = localStorage.getItem('kote-role') || 'ops'; } catch (e) {}
@@ -673,7 +673,7 @@ if (page && page.startsWith('agency')) {
   if (TAB && !R.tabs.includes(TAB)) location.replace(R.home);
   $$('.ag-a').forEach((a) => { if (!R.tabs.includes(a.querySelector('span').textContent)) a.style.display = 'none'; });
   if (role === 'guide') $$('.ag-n').forEach((x) => x.remove());
-  bind('who-i', R.i); bind('who-n', R.n); bind('who-t', R.t);
+  const wi = $('[data-who-img]'); if (wi) wi.src = R.p; bind('who-n', R.n); bind('who-t', R.t);
   $$('[data-role]').forEach((b) => { if (b.dataset.role === role) b.style.background = '#14181A1F'; });
   const menu = $('[data-role-menu]'), wb = $('[data-role-btn]');
   if (wb && menu) {
@@ -720,7 +720,7 @@ if (page === 'agency-bookings') {
     const rk = Object.keys(RT).find((k) => RT[k].name.startsWith(rn)) || 'hero', rr = RT[rk];
     const M = { Jun: 5, Jul: 6, Aug: 7 }, [dd, mm] = (rd || '').split(' ');
     const dp = rr.deps.find((x) => x.start[1] === M[mm] && x.start[2] === +dd) || rr.deps[0];
-    bind('dr-route', rr.name); bind('dr-dep', `${dp.full.replace(/ 2027$/, '')}, guide ${dp.guide}`);
+    bind('dr-route', rr.name); bind('dr-dep', `${dp.full.replace(/ 2027$/, '')}, guide <span style="white-space:nowrap"><img src="assets/img/p-${dp.guide.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.webp" alt="" style="width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:-6px;margin:0 2px"> ${dp.guide}</span>`);
     const img = drawer.querySelector('img'); if (img) { img.src = rr.photo; img.style.objectPosition = rr.pos; }
     const mine = Math.min(n, 8), others = Math.max(0, Math.min(8 - mine, dp.taken - (st === 'Waitlist' || st === 'Cancelled' ? 0 : mine)));
     let sq = ''; for (let i = 0; i < 8; i++) sq += `<span style="display:block;width:10px;height:10px;${i < others ? 'background:' + INK : i < others + (st === 'Waitlist' || st === 'Cancelled' ? 0 : mine) ? 'background:' + ORANGE : 'box-sizing:border-box;border:1.5px solid ' + INK}"></span>`;
@@ -767,12 +767,14 @@ if (page === 'agency-departures') {
   const open = (r) => {
     rows.forEach((x) => x.setAttribute('aria-selected', x === r ? 'true' : 'false'));
     const d = DD[r.dataset.dep], g = d.group, sum = (f) => g.filter(f).reduce((a, x) => a + x.p, 0);
-    bind('ro-name', d.name); bind('ro-dates', d.d + ' 2027'); bind('ro-guide', 'Guide ' + d.guide);
+    bind('ro-name', d.name); bind('ro-dates', d.d + ' 2027');
+    const ri = $('[data-ro-img]'); if (ri) { ri.src = `assets/img/${d.k}.webp`; ri.alt = d.name; }
+    const rg = $('[data-ro-guide]'); if (rg) rg.innerHTML = `<img src="${d.gp}" alt="" style="width:26px;height:26px;border-radius:50%;object-fit:cover">Guide ${d.guide}`;
     $('[data-b="ro-seats"]').innerHTML = r.children[2].innerHTML;
     bind('ro-paid', `${sum((x) => x.pay === 'Paid')}/${d.taken}`); bind('ro-fit', `${sum((x) => x.fit !== 'Not started')}/${d.taken}`); bind('ro-kit', `${sum((x) => x.kit === 20)}/${d.taken}`);
     $('[data-b="ro-list"]').innerHTML = g.length ? g.map((x) => `<div style="display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:10px 0;border-top:1px solid #14181A1F;font-size:14px">
-<span style="font-weight:700">${x.n}${x.p > 1 ? ` <span style="font-weight:400;color:#4A5458">+${x.p - 1}</span>` : ''}</span><span class="k-money" style="display:flex;align-items:center;gap:7px;justify-content:flex-end">${dot(x.pay === 'Overdue' ? ORANGE : x.pay === 'Paid' ? INK : '#8B9497')}${x.pay === 'Overdue' ? 'Deposit overdue' : x.pay === 'Paid' ? 'Paid in full' : x.pay}</span>
-<span style="font-size:13px;color:${x.fit === 'Not started' ? ORANGE : '#4A5458'}">Fitness: ${x.fit.toLowerCase()}</span><span style="font-size:13px;color:#4A5458;text-align:right">Booked ${x.bd_s}, kit list ${x.kit} of 20</span></div>`).join('') : '<div style="padding:10px 0;font-size:14px;color:#4A5458">Nobody has booked yet.</div>';
+<span style="font-weight:700;display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#DCE3EA;color:#34404F;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none">${x.n.split(' ').map((w) => w[0]).join('').slice(0, 2)}</span><span>${x.n}${x.p > 1 ? ` <span style="font-weight:400;color:#4A5458">+${x.p - 1}</span>` : ''}</span></span><span class="k-money" style="display:flex;align-items:center;gap:7px;justify-content:flex-end">${dot(x.pay === 'Overdue' ? ORANGE : x.pay === 'Paid' ? INK : '#8B9497')}${x.pay === 'Overdue' ? 'Deposit overdue' : x.pay === 'Paid' ? 'Paid in full' : x.pay}</span>
+<span style="font-size:13px;padding-left:40px;color:${x.fit === 'Not started' ? ORANGE : '#4A5458'}">Fitness: ${x.fit.toLowerCase()}</span><span style="font-size:13px;color:#4A5458;text-align:right">Kit ${x.kit}/20, booked ${x.bd_s}</span></div>`).join('') : '<div style="padding:10px 0;font-size:14px;color:#4A5458">Nobody has booked yet.</div>';
   };
   rows.forEach((r) => { r.addEventListener('click', () => open(r)); r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r); } }); });
   chipset('data-dm', (m) => rows.forEach((r) => { r.style.display = m === 'all' || r.dataset.m === m ? '' : 'none'; }));

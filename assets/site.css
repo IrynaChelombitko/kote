@@ -76,3 +76,5 @@ button:focus-visible,a:focus-visible,label:focus-visible,input:focus-visible{out
 .k-modal small{font-size:13px;color:#4A5458}
 @keyframes kfade{from{opacity:0}}@keyframes krise{from{opacity:0;transform:translateY(10px)}}
 .m-chips::-webkit-scrollbar{display:none}
+
+.k-ini{display:flex;align-items:center;gap:10px}.k-ini::before{content:attr(data-ini);width:30px;height:30px;border-radius:50%;background:#DCE3EA;color:#34404F;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none;line-height:1}
