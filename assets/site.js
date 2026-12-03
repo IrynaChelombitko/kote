@@ -136,8 +136,8 @@ if (page === 'home') {
     n.setAttribute('aria-label', 'Two things to try');
     n.style.cssText = MOB ? 'position:fixed;left:10px;right:10px;bottom:10px;z-index:60;background:#14181A;color:#F3F5F4;font:500 15px/1.4 Archivo,Arial,sans-serif;padding:14px 16px 16px'
       : 'position:fixed;left:24px;bottom:24px;z-index:60;width:330px;background:#14181A;color:#F3F5F4;font:500 15px/1.45 Archivo,Arial,sans-serif;padding:18px 20px 20px;box-shadow:0 10px 30px #14181A40';
-    const ag = MOB ? '<span style="color:#B9C1C3">Then open the agency view on a computer and find the same booking in the roster.</span>'
-      : '<a href="agency-departures.html?d=hero-1" style="color:inherit;font-weight:700">Then review that group as the agency</a>';
+    const ag = MOB ? '<span style="color:#B9C1C3">Then open the agency CRM on a computer and find the same booking in the roster.</span>'
+      : '<a href="agency-departures.html?d=hero-1" style="color:inherit;font-weight:700">Then find that group in the agency CRM</a>';
     n.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><b style="font-size:17px">Two things to try</b><button type="button" aria-label="Close" style="font:inherit;font-size:22px;line-height:1;background:none;border:0;color:inherit;padding:0 2px;cursor:pointer">×</button></div>
 <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px"><a href="${P('route-lyngen.html')}?dep=1" style="color:inherit;font-weight:700">Book Lyngen Alps for two, 22 to 27 July</a>${ag}</div>`;
     const off = () => { try { localStorage.setItem('kote-hint', '1'); } catch (e) {} n.remove(); };
@@ -155,7 +155,7 @@ if (menuBtn) menuBtn.addEventListener('click', () => {
     m = document.createElement('div'); m.className = 'k-menu';
     m.innerHTML = `<button type="button" class="k-menu-x" aria-label="Close menu">×</button>
       <a href="${P('index.html')}">Home</a><a href="${P('search.html')}">All routes</a><a href="${P('departures.html')}">Departures</a><a href="${P('grades.html')}">Grades</a><a href="${P('guides.html')}">Guides</a><a href="${P('safety.html')}">Safety</a><a href="${P('fitness.html')}">Fitness check</a>
-      <a href="${P('my-trips.html')}">My trips</a><a href="agency.html">Agency view</a>
+      <a href="${P('my-trips.html')}">My trips</a><a href="agency.html">Agency CRM</a>
       <p>Kote is a concept by Iryna Chelombitko. Not a real company, nothing is charged.</p>`;
     root.appendChild(m);
     $('.k-menu-x', m).addEventListener('click', () => m.classList.remove('on'));
@@ -829,7 +829,7 @@ if (!MOB && /^agency/.test(page || '') && document.documentElement.clientWidth <
   const n = document.createElement('div');
   n.setAttribute('role', 'note');
   n.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:70;background:#14181A;color:#F3F5F4;font:500 15px/1.4 Archivo,Arial,sans-serif;padding:14px 16px;display:flex;gap:12px;align-items:flex-start';
-  n.innerHTML = '<span style="flex:1">The agency view is designed for a computer. Pinch to zoom here, or open it on a wider screen.</span><button type="button" aria-label="Close" style="font:inherit;font-size:20px;line-height:1;background:none;border:0;color:inherit;padding:0 2px;cursor:pointer">×</button>';
+  n.innerHTML = '<span style="flex:1">The agency CRM is designed for a computer. Pinch to zoom here, or open it on a wider screen.</span><button type="button" aria-label="Close" style="font:inherit;font-size:20px;line-height:1;background:none;border:0;color:inherit;padding:0 2px;cursor:pointer">×</button>';
   n.querySelector('button').addEventListener('click', () => n.remove());
   document.body.appendChild(n);
 }
