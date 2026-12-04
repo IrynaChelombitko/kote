@@ -13,6 +13,7 @@ const fit = () => {
   let z = vw / (MOB ? 390 : 1440);
   z = MOB ? Math.min(z, 1.15) : Math.min(1.25, vw < 760 ? z : Math.max(0.5, z));
   root.style.zoom = z;
+  root.style.setProperty('--vhd', Math.round(innerHeight / z) + 'px'); // window height in design px, so CRM pages fill tall screens
   window.__z = z;
 };
 fit();
